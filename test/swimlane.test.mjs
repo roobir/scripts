@@ -39,11 +39,13 @@ for (const [name, value, reason] of [
   });
 }
 
-// A cluster where the load balancer gets its address only once the app runs, as in k3s.
+// A cluster as k3s: a new namespace takes no pod at first, and the load balancer gets its address once the app runs.
 const cluster = (secret) => standIn('kubectl', `here=$(dirname "$0")
 case "$*" in
 *"get secret"*) printf '%s' "${secret}" ;;
-*"run swimlane-setup"*) cat >"$here/password"; echo 'scrypt$32768$8$1$c2FsdA==$aGFzaA==' ;;
+*"get serviceaccount default"*) [ -e "$here/account" ] || { touch "$here/account"; exit 1; } ;;
+*"run swimlane-setup"*) [ -e "$here/account" ] || { echo "serviceaccount default not found" >&2; exit 1; }
+	cat >"$here/password"; echo 'scrypt$32768$8$1$c2FsdA==$aGFzaA==' ;;
 *"create secret"*) cp "\${!#}" "$here/secrets" ;;
 *"get service swimlane "*) [ ! -e "$here/runs" ] || printf 192.0.2.30 ;;
 *"apply -f"*swimlane.yaml) cp "\${!#}" "$here/manifest" ;;

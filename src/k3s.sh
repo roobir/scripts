@@ -37,6 +37,11 @@ balancer_address() {
 create_secrets() {
 	namespace >"$work/namespace.yaml"
 	kube apply -f "$work/namespace.yaml" >/dev/null
+	# A new namespace refuses a pod until it has its service account.
+	for _ in $(seq 60); do
+		if kube -n "$var_namespace" get serviceaccount default >/dev/null 2>&1; then break; fi
+		sleep 1
+	done
 	(umask 077 && app_secrets >"$work/secrets")
 	kube -n "$var_namespace" create secret generic "$APP-secrets" --from-env-file "$work/secrets"
 }
