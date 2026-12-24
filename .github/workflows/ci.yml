@@ -13,19 +13,21 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24 }
       - run: npm test
-      - run: shellcheck -S warning test/install.sh
+      - run: shellcheck -S warning test/install.sh package.sh
 
   install:
     needs: check
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix: { platform: [docker, podman, k3s] }
+      matrix: { platform: [docker, podman, k3s, service] }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24 }
       - run: npm run build
+      - if: matrix.platform == 'service'
+        run: bash package.sh radish amd64 && VERSION_TO_PACKAGE=0.2.5 bash package.sh radish amd64
       - if: matrix.platform == 'k3s'
         run: curl -sfL https://get.k3s.io | sh -s - --write-kubeconfig-mode 644
       - run: sudo bash test/install.sh ${{ matrix.platform }}
@@ -39,6 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24 }
-      - run: npm run build
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+      - run: bash package.sh radish
+      - run: node build.mjs "$GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" dist/* packages/* --verify-tag --generate-notes
         env: { GH_TOKEN: "${{ github.token }}" }

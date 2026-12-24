@@ -6,12 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { apps, installer, platforms } from '../build.mjs';
+import { fakeProxmox } from './fake-proxmox.mjs';
 
 const work = mkdtempSync(join(tmpdir(), 'scripts-'));
-const each = apps.flatMap((app) => Object.keys(platforms).map((platform) => [app, platform]));
+const each = apps.flatMap((app) => [...platforms, 'service'].map((platform) => [app, platform]));
 const save = (app, platform) => {
   const path = join(work, `${app}-${platform}.sh`);
-  writeFileSync(path, installer(app, platform));
+  writeFileSync(path, installer(app, platform, { release: 'v0.0.0' }));
   return path;
 };
 const run = (path, env = {}, bin = '') =>
@@ -80,25 +81,52 @@ case "$*" in *"get service ${service} "*) printf 192.0.2.30 ;; *logs*) echo "use
   });
 }
 
-test('Proxmox: creates an unprivileged container and hands the answers to the Podman installer', () => {
-  const bin = mkdtempSync(join(work, 'bin-'));
-  const calls = join(work, 'calls');
-  const stub = (name, body) => {
-    writeFileSync(join(bin, name), `#!/bin/bash\necho "${name} $*" >>"${calls}"\n${body}\n`);
-    chmodSync(join(bin, name), 0o755);
-  };
-  stub('id', 'echo 0');
-  stub('qm', 'exit 1');
-  stub('pvesh', 'echo 120');
-  stub('pvesm', String.raw`printf 'Name Type Status Total Used Available %%\nfast zfspool active 9 1 99999999 1%%\n'`);
-  stub('pveam', 'echo "fast:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst 100MB"');
-  stub('ip', 'case "$*" in *default) echo "default via 192.0.2.1 dev vmbr0" ;; *bridge) echo "3: vmbr0: <UP>" ;; esac');
-  stub('pct', `case $1 in status) exit 1 ;; push) cp "$3" "${join(work, 'pushed.sh')}" ;; esac`);
-  const { status, stderr } = run(save('radish', 'proxmox'), { var_port: '9000', var_ip: '192.0.2.20/24', var_gateway: '192.0.2.1' }, `${bin}:`);
+const answered = { var_port: '9000', var_ip: '192.0.2.20/24', var_gateway: '192.0.2.1' };
+
+test('Proxmox: creates an unprivileged container and hands the answers to the part inside', () => {
+  const host = fakeProxmox(work);
+  const { status, stderr } = run(save('radish', 'proxmox'), { ...host.env, ...answered }, `${host.bin}:`);
   assert.equal(status, 0, stderr);
-  assert.match(readFileSync(calls, 'utf8'), /pct create 120 fast:vztmpl\/debian-13\S+ .*--unprivileged 1 .*nesting=1,keyctl=1 .*ip=192\.0\.2\.20\/24,gw=192\.0\.2\.1/);
-  const pushed = readFileSync(join(work, 'pushed.sh'), 'utf8');
-  assert.match(pushed, /export var_port=9000/);
-  assert.match(pushed, /^quadlet\(\)/m);
-  execFileSync('bash', ['-n', join(work, 'pushed.sh')]);
+  assert.match(host.calls(), /pct create 120 fast:vztmpl\/debian-13\S+ .*--unprivileged 1 --features nesting=1 .*ip=192\.0\.2\.20\/24,gw=192\.0\.2\.1/);
+  assert.match(host.script(), /export var_port=9000/);
+  assert.match(host.script(), /^service_unit\(\)/m);
+});
+
+test('Proxmox: refuses a download with a wrong checksum before it creates anything', () => {
+  const host = fakeProxmox(work);
+  const path = join(work, 'sums.sh');
+  writeFileSync(path, installer('radish', 'proxmox', { release: 'v1.0.0', sums: { 'radish_0.2.6_linux_amd64.tar.gz': 'f'.repeat(64) } }));
+  const { status, stderr } = run(path, { ...host.env, var_package: '' }, `${host.bin}:`);
+  assert.equal(status, 1);
+  assert.match(stderr, /checksum of radish_0\.2\.6_linux_amd64\.tar\.gz is wrong/);
+  assert.match(host.calls(), /releases\/download\/v1\.0\.0\/radish_0\.2\.6/);
+  assert.doesNotMatch(host.calls(), /pct create/);
+});
+
+test('Proxmox menus: a wrong address is asked again, and Cancel creates nothing', () => {
+  const host = fakeProxmox(work, ['own', '121', 'aaa', '1', '1024', '4', 'fast', 'vmbr1', 'none', 'fixed', '192.0.2.40', '192.0.2.40/24', '192.0.2.1', '8080', '']);
+  const { status, stderr } = run(save('radish', 'proxmox'), { ...host.env, var_yes: '0' }, `${host.bin}:`);
+  assert.equal(status, 1);
+  assert.match(stderr, /cancelled; nothing was changed/);
+  assert.match(host.screens(), /Not possible: use dhcp or an address/);
+  assert.match(host.screens(), /ID, name {3}121, aaa[^]*192\.0\.2\.40\/24 through 192\.0\.2\.1/);
+  assert.doesNotMatch(host.calls(), /pct create/);
+});
+
+test('Proxmox menus: with the defaults, only what matters is asked', () => {
+  const host = fakeProxmox(work, ['quick', 'fast', 'vmbr1', 'https://aaa.example.com']);
+  run(save('radish', 'proxmox'), { ...host.env, var_yes: '0' }, `${host.bin}:`);
+  assert.match(host.screens(), /ID, name {3}120, radish[^]*https:\/\/aaa\.example\.com/);
+  assert.doesNotMatch(host.screens(), /VLAN tag|Port of/);
+});
+
+test('Proxmox menus: offers to update a container from this installer', () => {
+  const host = fakeProxmox(work, ['130']);
+  host.container(130, 'hostname: aaa\ntags: home;radish');
+  host.container(131, 'hostname: other\ntags: radishes');
+  const { status, stderr } = run(save('radish', 'proxmox'), { ...host.env, var_yes: '0' }, `${host.bin}:`);
+  assert.equal(status, 0, stderr);
+  assert.match(host.screens(), /Update Radish in container 130 \(aaa\)/);
+  assert.doesNotMatch(host.screens(), /131/);
+  assert.match(host.calls(), /pct push 130/);
 });

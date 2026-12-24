@@ -14,14 +14,21 @@ check_ports() {
 }
 port_hint() { [ "$1" != "${var_port:-}" ] || printf ', or choose another one with var_port'; }
 
+# answers asks the app without curl, which a fresh Debian does not have.
+answers() {
+	timeout 2 bash -c 'exec 3<>"/dev/tcp/127.0.0.1/$0" && printf "GET %s HTTP/1.0\r\nHost: localhost\r\n\r\n" "$1" >&3 &&
+		read -r _ status _ <&3 && [ "$status" = 200 ]' "$var_port" "$READY_PATH" 2>/dev/null
+}
+
 wait_until_ready() {
 	say "Waiting until $TITLE answers"
-	for _ in $(seq 60); do
-		if curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:$var_port$READY_PATH"; then return; fi
+	for _ in $(seq "${READY_SECONDS:-60}"); do
+		if answers; then return; fi
 		sleep 1
 	done
 	show_log >&2 || true
-	fail "$TITLE does not answer; its last lines are above"
+	printf '\033[31merror:\033[0m %s\n' "$TITLE does not answer; its last lines are above" >&2
+	return 1
 }
 
 # The address that other machines use for this one.

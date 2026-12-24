@@ -10,15 +10,18 @@ RUN_AS=65532
 STORAGE=2Gi
 MEMORY_USUAL=96Mi
 MEMORY_MOST=384Mi
+LXC_CORES=1
 LXC_MEMORY=1024
-LXC_DISK=6
+LXC_DISK=4
 APP_ANSWERS="var_port var_public_url"
 
 app_questions() {
-	ask var_port "Port of the web interface" 8080 is_port
+	detail ask var_port "Port of the web interface" 8080 is_port
 	case $var_port in 49 | 1812 | 1813 | 8081) fail "var_port: Radish needs port $var_port for something else" ;; esac
 	ask var_public_url "HTTPS address in front of it, such as https://radish.example.com (empty for a lab)" "" is_https_or_empty
 }
+
+app_summary() { printf '  Web        port %s, %s' "$var_port" "${var_public_url:-without HTTPS, for a lab}"; }
 
 # On the host, in the container, protocol, who uses it (web pages or devices), and what for.
 app_ports() {
@@ -49,6 +52,17 @@ app_env() {
 	else
 		printf 'RADISH_SECURE_COOKIES=false\n' # sign-in over plain http, only for a lab
 	fi
+}
+
+# The service in a container of its own: the settings that the image has, and the usual port for TACACS+.
+app_service() {
+	cat <<-UNIT
+		WorkingDirectory=/app
+		ExecStart=/usr/local/bin/node src/server.js
+		Environment=NODE_ENV=production HOME=/tmp TMPDIR=/tmp RADISH_DATA_DIR=/data RADISH_RUN_DIR=/tmp/radish
+		Environment=RADISH_FREERADIUS_PREFIX=/opt/freeradius LD_LIBRARY_PATH=/opt/freeradius/lib
+		Environment=RADISH_HTTP_PORT=$var_port RADISH_TACACS_PORT=49
+	UNIT
 }
 
 # app_done ADDRESS LOG
