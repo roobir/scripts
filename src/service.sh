@@ -19,7 +19,7 @@ service_unit() {
 		Restart=always
 		RestartSec=2
 		# The app sees only its own files, its data and an empty /tmp.
-		RootDirectory=$home/current
+		RootDirectory=$home/$version
 		MountAPIVFS=yes
 		BindPaths=$data:$DATA_PATH
 		BindReadOnlyPaths=/etc/resolv.conf /etc/hosts
@@ -52,7 +52,12 @@ unpack() {
 	rm -rf "${home:?}/$version"
 	mv "$new" "$home/$version"
 }
-use() { ln -sfn "$1" "$home/current"; }
+# use VERSION: the link says which one runs. The service gets the real folder, as systemd before 256 refuses a link.
+use() {
+	ln -sfn "$1" "$home/current"
+	sed -i "s|^RootDirectory=.*|RootDirectory=$home/$1|" "$unit"
+	systemctl daemon-reload
+}
 
 # If the new version does not answer, the old one comes back with the data as it was.
 update() {
@@ -105,14 +110,13 @@ main() {
 	app_questions
 	check_ports
 	unpack
-	use "$version"
 	id "$APP" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir "$data" --shell /usr/sbin/nologin "$APP"
 	install -d -m 0700 -o "$APP" -g "$APP" "$data"
 	install -d -m 0700 "$settings"
 	(umask 077 && app_env >"$settings/$APP.env")
 	service_unit >"$unit"
+	use "$version"
 	say "Starting $TITLE $version"
-	systemctl daemon-reload
 	systemctl enable -q "$APP"
 	systemctl restart "$APP" || true
 	if ! wait_until_ready; then
