@@ -5,6 +5,11 @@
 #   var_storage_size   default: per app
 #   var_address        address of the load balancer, for kube-vip or MetalLB
 
+# A kubectl that was installed apart from k3s does not know its cluster until it is told where to look.
+use_k3s_config() {
+	local config=${K3S_CONFIG:-/etc/rancher/k3s/k3s.yaml}
+	if [ -z "${KUBECONFIG:-}" ] && [ ! -e "${HOME:-/root}/.kube/config" ] && [ -r "$config" ]; then export KUBECONFIG=$config; fi
+}
 kube() { if command -v kubectl >/dev/null 2>&1; then kubectl "$@"; else k3s kubectl "$@"; fi; }
 
 # service NAME TYPE KIND...: a Service with the ports of these kinds (web, device).
@@ -90,6 +95,18 @@ workload() {
 	printf '      volumes: [{name: data, persistentVolumeClaim: {claimName: %s-data}}, {name: tmp, emptyDir: {}}]\n' "$APP"
 }
 
+# The address that devices use. A load balancer needs a moment to get one.
+balancer_address() {
+	local name=$APP address=''
+	[ -z "$var_public_url" ] || name=$APP-devices
+	for _ in $(seq 15); do
+		address=$(kube -n "$var_namespace" get service "$name" --ignore-not-found -o 'jsonpath={.status.loadBalancer.ingress[0].ip}')
+		[ -z "$address" ] || break
+		sleep 2
+	done
+	printf '%s' "${address:-ADDRESS}"
+}
+
 # With an HTTPS address, an ingress serves the web pages. Without one, the load balancer does.
 manifests() {
 	workload
@@ -117,16 +134,15 @@ main() {
 		say "Wrote $var_output. Nothing was changed on a cluster"
 		return
 	fi
+	use_k3s_config
 	kube get namespaces >/dev/null || fail "the cluster does not answer; on a k3s server, run this as root"
 	confirm "Install $TITLE $var_version in namespace $var_namespace of $(kube config current-context)?"
 	kube apply -f "$work/$APP.yaml"
 	say "Waiting until $TITLE is ready"
 	kube -n "$var_namespace" rollout status "deployment/$APP" --timeout=300s ||
 		{ kube -n "$var_namespace" get pods,events >&2 && fail "$TITLE is not ready yet; see above"; }
-	local address
-	address=$(kube -n "$var_namespace" get service "$APP" -o 'jsonpath={.status.loadBalancer.ingress[0].ip}')
 	say "Done. $TITLE runs in namespace $var_namespace"
-	app_done "${address:-ADDRESS}" "$(kube -n "$var_namespace" logs "deployment/$APP")"
+	app_done "$(balancer_address)" "$(kube -n "$var_namespace" logs "deployment/$APP")"
 	note "Log:     kubectl -n $var_namespace logs -f deployment/$APP"
 	note "Update:  run this installer again with the same answers"
 }

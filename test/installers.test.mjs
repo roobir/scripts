@@ -65,6 +65,22 @@ for (const [name, value, reason] of [
   });
 }
 
+for (const [url, service] of [['', 'radish'], ['https://radish.example.com', 'radish-devices']]) {
+  test(`k3s: finds the cluster with a separate kubectl, and the address of ${service}`, () => {
+    const bin = mkdtempSync(join(work, 'bin-'));
+    const config = join(bin, 'k3s.yaml');
+    writeFileSync(config, '');
+    writeFileSync(join(bin, 'kubectl'), `#!/bin/bash
+[ "$KUBECONFIG" = "${config}" ] || { echo "connection refused" >&2; exit 1; }
+case "$*" in *"get service ${service} "*) printf 192.0.2.30 ;; *logs*) echo "use setup token: abc123" ;; esac\n`);
+    chmodSync(join(bin, 'kubectl'), 0o755);
+    const { status, stdout, stderr } = run(save('radish', 'k3s'), { K3S_CONFIG: config, HOME: bin, var_public_url: url }, `${bin}:`);
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, /Devices: 192\.0\.2\.30/);
+    assert.match(stdout, /Code: +abc123/);
+  });
+}
+
 test('Proxmox: creates an unprivileged container and hands the answers to the Podman installer', () => {
   const bin = mkdtempSync(join(work, 'bin-'));
   const calls = join(work, 'calls');
