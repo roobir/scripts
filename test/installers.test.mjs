@@ -1,22 +1,14 @@
 // The installers without a machine to install on: they are complete, lint clean, and refuse wrong answers.
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { apps, installer, platforms } from '../build.mjs';
 import { fakeProxmox } from './fake-proxmox.mjs';
+import { run, save, work } from './helpers.mjs';
 
-const work = mkdtempSync(join(tmpdir(), 'scripts-'));
 const each = apps.flatMap((app) => [...platforms, 'service'].map((platform) => [app, platform]));
-const save = (app, platform) => {
-  const path = join(work, `${app}-${platform}.sh`);
-  writeFileSync(path, installer(app, platform, { release: 'v0.0.0' }));
-  return path;
-};
-const run = (path, env = {}, bin = '') =>
-  spawnSync('bash', [path], { encoding: 'utf8', env: { PATH: `${bin}${process.env.PATH}`, TMPDIR: work, var_yes: '1', ...env } });
 
 for (const [app, platform] of each) {
   test(`${app} on ${platform} is one complete file without shellcheck warnings`, () => {

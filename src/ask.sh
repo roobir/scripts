@@ -5,7 +5,7 @@ need_terminal() { (: </dev/tty) 2>/dev/null || fail "no terminal for questions; 
 # detail runs a question that the menus on Proxmox VE leave out for people who take the defaults.
 detail() { "$@"; }
 
-# ask VARIABLE TEXT DEFAULT CHECK: repeats until CHECK accepts the answer.
+# ask VARIABLE TEXT DEFAULT CHECK [password]: repeats until CHECK accepts the answer; a password stays hidden.
 ask() {
 	local value=${!1-} problem
 	if [ -n "${!1+set}" ] || ! asking; then
@@ -17,7 +17,8 @@ ask() {
 	need_terminal
 	while :; do
 		printf '%s%s: ' "$2" "${3:+ [$3]}" >/dev/tty
-		read -r value </dev/tty || fail "cancelled; nothing was changed"
+		read -r ${5:+-s} value </dev/tty || fail "cancelled; nothing was changed"
+		[ -z "${5:-}" ] || printf '\n' >/dev/tty
 		value=${value:-$3}
 		if problem=$("$4" "$value"); then break; fi
 		printf '    Not possible: %s\n' "$problem" >/dev/tty

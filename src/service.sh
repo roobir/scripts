@@ -36,6 +36,9 @@ service_unit() {
 	UNIT
 }
 
+# in_image COMMAND...: runs a program of the app's image once.
+in_image() { chroot "$home/$version" "$@"; }
+
 # Only the run of now: each start may print another code.
 full_log() { journalctl "_SYSTEMD_INVOCATION_ID=$(systemctl show -p InvocationID --value "$APP")" --no-pager -o cat; }
 show_log() { full_log | tail -40; }
@@ -96,7 +99,7 @@ update() {
 	say "Done. $TITLE went from $before to $version; its data stayed"
 	note "Data from before the update: $data.before"
 }
-app_port_of_service() { sed -n 's/^Environment=.*_HTTP_PORT=\([0-9]*\).*/\1/p' "$unit"; }
+app_port_of_service() { sed -nE 's/^Environment=(.*_HTTP_)?PORT=([0-9]+).*/\2/p' "$unit"; }
 
 main() {
 	local version
@@ -113,7 +116,8 @@ main() {
 	id "$APP" >/dev/null 2>&1 || useradd --system --no-create-home --home-dir "$data" --shell /usr/sbin/nologin "$APP"
 	install -d -m 0700 -o "$APP" -g "$APP" "$data"
 	install -d -m 0700 "$settings"
-	(umask 077 && app_env >"$settings/$APP.env")
+	address=$(own_address)
+	write_settings "$settings/$APP.env"
 	service_unit >"$unit"
 	use "$version"
 	say "Starting $TITLE $version"
@@ -125,5 +129,5 @@ main() {
 		fail "$TITLE was not installed; run the installer again after solving this"
 	fi
 	say "Done. $TITLE $version runs as the service $APP"
-	app_done "$(own_address)" "$(full_log)"
+	app_done "$address" "$(full_log)"
 }

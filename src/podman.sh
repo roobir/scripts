@@ -36,6 +36,9 @@ quadlet() {
 	UNIT
 }
 
+# in_image COMMAND...: runs a program of the app's image once.
+in_image() { podman run --rm -i --network none --read-only --entrypoint "$1" "$IMAGE:$var_version" "${@:2}"; }
+
 show_log() { journalctl -u "$APP" -n 40 --no-pager -o cat; }
 full_log() { podman logs "$APP" 2>&1; }
 
@@ -90,13 +93,14 @@ main() {
 	download
 	install -d -m 0755 "$units"
 	install -d -m 0700 "$settings"
-	(umask 077 && app_env >"$settings/$APP.env")
+	address=$(own_address)
+	write_settings "$settings/$APP.env"
 	quadlet >"$units/$APP.container"
 	say "Starting $TITLE $var_version"
 	start
 	wait_until_ready
 	say "Done. $TITLE runs as the service $APP"
-	app_done "$(own_address)" "$(full_log)"
+	app_done "$address" "$(full_log)"
 	note "Settings: $settings/$APP.env and $units/$APP.container"
 	note "Log:      journalctl -u $APP -f"
 	note "Update:   run this installer again"

@@ -14,6 +14,24 @@ need_root() { [ "$(id -u)" = 0 ] || fail "run this as root, for example with sud
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# Files with secrets are for their owner only. An app with secrets has the function app_secrets.
+has_secrets() { declare -F app_secrets >/dev/null; }
+write_settings() {
+	(
+		umask 077
+		app_env >"$1"
+		if has_secrets; then app_secrets >>"$1"; fi
+	)
+}
+
+# random_text LENGTH: letters and digits that people do not mix up.
+random_text() {
+	local text
+	text=$(head -c $(($1 * 20)) /dev/urandom | LC_ALL=C tr -dc 'a-km-zA-HJ-NP-Z2-9')
+	[ ${#text} -ge "$1" ] || fail "no random text could be made"
+	printf %s "${text:0:$1}"
+}
+
 asking() { [ "${var_yes:-0}" != 1 ]; }
 
 is_port() { [[ $1 =~ ^[1-9][0-9]{0,4}$ ]] && [ "$1" -le 65535 ] || { echo "\"$1\" is not a port" && return 1; }; }

@@ -28,6 +28,9 @@ compose_file() {
 	YAML
 }
 
+# in_image COMMAND...: runs a program of the app's image once.
+in_image() { docker run --rm -i --network none --read-only --entrypoint "$1" "$IMAGE:$var_version" "${@:2}"; }
+
 show_log() { docker logs --tail 40 "$APP" 2>&1; }
 full_log() { docker logs "$APP" 2>&1; }
 
@@ -68,13 +71,16 @@ main() {
 	confirm "Install $TITLE $var_version in $var_dir?"
 	download
 	install -d -m 0755 "$var_dir"
-	(umask 077 && app_env >"$var_dir/$APP.env")
+	address=$(own_address)
+	write_settings "$work/$APP.env"
+	# Compose fills in what follows a $ sign, unless the value is in single quotes.
+	(umask 077 && sed "s/=\(.*\)/='\1'/" "$work/$APP.env" >"$var_dir/$APP.env")
 	compose_file >"$var_dir/compose.yaml"
 	say "Starting $TITLE $var_version"
 	(cd "$var_dir" && docker compose up -d)
 	wait_until_ready
 	say "Done. $TITLE runs from $var_dir"
-	app_done "$(own_address)" "$(full_log)"
+	app_done "$address" "$(full_log)"
 	note "Log:     docker logs -f $APP"
 	note "Update:  run this installer again"
 	note "Remove:  cd $var_dir && docker compose down   (add -v to delete the data too)"

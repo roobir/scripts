@@ -12,7 +12,7 @@ const sha256 = (content) => createHash('sha256').update(content).digest('hex');
 const parts = {
   docker: ['ask', 'host', 'docker'],
   podman: ['ask', 'host', 'podman'],
-  k3s: ['ask', 'k3s'],
+  k3s: ['ask', 'k3s-manifests', 'k3s'],
   proxmox: ['menu', 'proxmox-host', 'proxmox'],
   service: ['ask', 'host', 'service'],
 };

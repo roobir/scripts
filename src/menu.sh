@@ -22,7 +22,7 @@ detail() {
 	var_yes=$before
 }
 
-# ask VARIABLE TEXT DEFAULT CHECK: repeats until CHECK accepts the answer.
+# ask VARIABLE TEXT DEFAULT CHECK [password]: repeats until CHECK accepts the answer; a password stays hidden.
 ask() {
 	local value=${!1-} problem=''
 	if [ -n "${!1+set}" ] || ! asking; then
@@ -31,9 +31,10 @@ ask() {
 	else
 		value=$3
 		while :; do
-			dialog --inputbox "${problem:+Not possible: $problem\n\n}$2" 14 74 "$value"
+			dialog "--${5:-input}box" "${problem:+Not possible: $problem\n\n}$2" 14 74 "$value"
 			value=$reply
 			if problem=$("$4" "$value"); then break; fi
+			[ -z "${5:-}" ] || value=''
 		done
 	fi
 	printf -v "$1" %s "$value"

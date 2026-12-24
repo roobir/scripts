@@ -5,8 +5,9 @@ One command to install an app on the platform you already have. Each app stands 
 | App | Proxmox VE | Docker | Podman | k3s |
 |---|---|---|---|---|
 | [Radish](https://github.com/roobir/radish): RADIUS, TACACS+ and single sign-on | `radish-proxmox.sh` | `radish-docker.sh` | `radish-podman.sh` | `radish-k3s.sh` |
+| [Swimlane](https://github.com/roobir/swimlane): a workboard that coding agents keep up to date | `swimlane-proxmox.sh` | `swimlane-docker.sh` | `swimlane-podman.sh` | `swimlane-k3s.sh` |
 
-F12, labber-pve and Swimlane follow.
+F12 and labber-pve follow.
 
 ## Install
 
@@ -35,8 +36,9 @@ sudo var_yes=1 var_public_url=https://radish.example.com bash radish-docker.sh
 | Variable | For | Meaning |
 |---|---|---|
 | `var_version` | Docker, Podman, k3s | version of the app |
-| `var_port`, `var_public_url` | Radish | web port, HTTPS address |
-| `var_dir` | Docker | folder for the settings, `/opt/radish` |
+| `var_port`, `var_public_url` | all | web port, HTTPS address |
+| `var_oidc_issuer`, `var_oidc_client_id` | Swimlane | your sign-in provider (OpenID Connect) |
+| `var_dir` | Docker | folder for the settings, such as `/opt/radish` |
 | `var_output` | k3s | write the manifests to this file for GitOps, and leave the cluster alone |
 | `var_namespace`, `var_storage_class`, `var_storage_size`, `var_address` | k3s | where it runs, its disk, and the address of the load balancer |
 | `var_ctid`, `var_hostname`, `var_cores`, `var_memory`, `var_disk`, `var_storage`, `var_templates`, `var_bridge`, `var_vlan`, `var_ip`, `var_gateway` | Proxmox VE | the container |
@@ -49,9 +51,17 @@ sudo var_yes=1 var_public_url=https://radish.example.com bash radish-docker.sh
 - The version of the app is fixed in the script. Nothing updates by itself.
 - The app runs without root rights and with a read-only file system.
 - On Proxmox VE, an update that does not work is undone: the version before it comes back, with its data.
-- No password belongs in the command. Radish makes a code for the first administrator, and the installer shows it at the end.
-- Without an HTTPS address, Radish is set up for a lab: people sign in over plain HTTP.
+- No password belongs in the command. Radish makes a code for the first administrator, and the installer shows it at the end. For Swimlane, the installer makes the password of the administrator, shows it once, and keeps only its hash.
+- Without an HTTPS address, an app is set up for a lab: people sign in over plain HTTP.
+
+## Swimlane: sign-in
+
+- With a sign-in provider, everybody in your team can sign in. Allow the redirect address that the installer shows. The installer asks for the client secret without showing it; do not put it in a command.
+- Without a provider, only the administrator can sign in, which is enough to try it.
+- Without HTTPS, Swimlane works at one address only. When that changes, for example with DHCP, change `PUBLIC_URL` in `swimlane.env` and restart it. On k3s, run the installer again.
+- On k3s, the secrets are in the Secret `swimlane-secrets`, and an update leaves them alone. With `var_output`, you make that Secret yourself.
+- To set another password, follow [the guide of Swimlane](https://github.com/roobir/swimlane/blob/main/docs/INSTALL.md#break-glass-administrator-optional) and replace `ADMIN_PASSWORD_HASH`. With Docker, keep the single quotes around it.
 
 ## Change something
 
-The installers are Bash, because the machines they run on have no Node.js. `src/` holds the platforms and `apps/` the apps. `npm run build` puts them together in `dist/`, and `npm test` checks them (Node.js 24 and ShellCheck; no packages). `package.sh` makes the packages for Proxmox VE and needs Docker. A tag such as `v1.0.0` publishes the installers and the packages.
+The installers are Bash, because the machines they run on have no Node.js. `src/` holds the platforms and `apps/` the apps. `test/APP.old` is the version that the update test starts from. `npm run build` puts them together in `dist/`, and `npm test` checks them (Node.js 24 and ShellCheck; no packages). `package.sh` makes the packages for Proxmox VE and needs Docker. A tag such as `v1.0.0` publishes the installers and the packages.
