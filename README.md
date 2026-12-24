@@ -29,13 +29,13 @@ sudo bash radish-docker.sh
 The form on [scripts.npf.network](https://scripts.npf.network) builds such a command for you. `var_yes=1` takes the defaults. Set any other variable to change one:
 
 ```sh
-sudo var_yes=1 var_public_url=https://radish.example.com var_seed=enterprise bash radish-docker.sh
+sudo var_yes=1 var_public_url=https://radish.example.com bash radish-docker.sh
 ```
 
 | Variable | For | Meaning |
 |---|---|---|
 | `var_version` | all | version of the app |
-| `var_port`, `var_public_url`, `var_seed` | Radish | web port, HTTPS address, what it starts with |
+| `var_port`, `var_public_url` | Radish | web port, HTTPS address |
 | `var_dir` | Docker | folder for the settings, `/opt/radish` |
 | `var_output` | k3s | write the manifests to this file for GitOps, and leave the cluster alone |
 | `var_namespace`, `var_storage_class`, `var_storage_size`, `var_address` | k3s | where it runs, its disk, and the address of the load balancer |

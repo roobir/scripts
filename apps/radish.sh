@@ -12,17 +12,12 @@ MEMORY_USUAL=96Mi
 MEMORY_MOST=384Mi
 LXC_MEMORY=1024
 LXC_DISK=6
-APP_ANSWERS="var_port var_public_url var_seed"
+APP_ANSWERS="var_port var_public_url"
 
 app_questions() {
 	ask var_port "Port of the web interface" 8080 is_port
 	case $var_port in 49 | 1812 | 1813 | 8081) fail "var_port: Radish needs port $var_port for something else" ;; esac
 	ask var_public_url "HTTPS address in front of it, such as https://radish.example.com (empty for a lab)" "" is_https_or_empty
-	choose var_seed "What should Radish start with?" lab \
-		lab "every device type, to try things" \
-		enterprise "F5, Palo Alto, Check Point, RHEL and Proxmox" \
-		f5-waf "one administrator role for F5 WAF" \
-		none "nothing"
 }
 
 # On the host, in the container, protocol, who uses it (web pages or devices), and what for.
@@ -49,7 +44,6 @@ app_paths() {
 }
 
 app_env() {
-	printf 'RADISH_SEED=%s\n' "$var_seed"
 	if [ -n "$var_public_url" ]; then
 		printf 'RADISH_PUBLIC_URL=%s\nRADISH_OIDC_ISSUER=%s\n' "$var_public_url" "$var_public_url"
 	else
