@@ -39,6 +39,19 @@ quadlet() {
 # in_image COMMAND...: runs a program of the app's image once.
 in_image() { podman run --rm -i --network none --read-only --entrypoint "$1" "$IMAGE:$var_version" "${@:2}"; }
 
+# has_accounts: does the data from before hold accounts, so that a new password would not work?
+has_accounts() {
+	[ -n "${ACCOUNTS_FILE:-}" ] || return 1
+	podman run --rm --user 0 --network none -v "$APP-data:$DATA_PATH:ro" --entrypoint test "$IMAGE:$var_version" -s "$DATA_PATH/$ACCOUNTS_FILE"
+}
+
+# own_data gives a new volume to the user of the app, when the image does not do that itself.
+own_data() {
+	[ -n "${DATA_OWNER:-}" ] || return 0
+	podman run --rm --user 0 --network none --cap-drop ALL --cap-add CHOWN -v "$APP-data:$DATA_PATH" \
+		--entrypoint chown "$IMAGE:$var_version" "$DATA_OWNER" "$DATA_PATH" || fail "the data folder could not be prepared"
+}
+
 show_log() { journalctl -u "$APP" -n 40 --no-pager -o cat; }
 full_log() { podman logs "$APP" 2>&1; }
 
@@ -87,15 +100,23 @@ main() {
 		update
 		return
 	fi
+	if podman container exists "$APP" >/dev/null 2>&1; then
+		fail "there is a container \"$APP\" already, which this installer did not make; rename or remove it first"
+	fi
 	app_questions
 	check_ports
 	confirm "Install $TITLE $var_version as a service?"
 	download
+	if podman volume inspect "$APP-data" >/dev/null 2>&1; then
+		say "Using the data of an earlier installation again"
+		! has_accounts || accounts_from_before=1
+	fi
 	install -d -m 0755 "$units"
 	install -d -m 0700 "$settings"
 	address=$(own_address)
 	write_settings "$settings/$APP.env"
 	quadlet >"$units/$APP.container"
+	own_data
 	say "Starting $TITLE $var_version"
 	start
 	wait_until_ready

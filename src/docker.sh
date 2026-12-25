@@ -31,6 +31,19 @@ compose_file() {
 # in_image COMMAND...: runs a program of the app's image once.
 in_image() { docker run --rm -i --network none --read-only --entrypoint "$1" "$IMAGE:$var_version" "${@:2}"; }
 
+# has_accounts: does the data from before hold accounts, so that a new password would not work?
+has_accounts() {
+	[ -n "${ACCOUNTS_FILE:-}" ] || return 1
+	docker run --rm --user 0 --network none -v "$APP-data:$DATA_PATH:ro" --entrypoint test "$IMAGE:$var_version" -s "$DATA_PATH/$ACCOUNTS_FILE"
+}
+
+# own_data gives a new volume to the user of the app, when the image does not do that itself.
+own_data() {
+	[ -n "${DATA_OWNER:-}" ] || return 0
+	docker run --rm --user 0 --network none --cap-drop ALL --cap-add CHOWN -v "$APP-data:$DATA_PATH" \
+		--entrypoint chown "$IMAGE:$var_version" "$DATA_OWNER" "$DATA_PATH" || fail "the data folder could not be prepared"
+}
+
 show_log() { docker logs --tail 40 "$APP" 2>&1; }
 full_log() { docker logs "$APP" 2>&1; }
 
@@ -66,16 +79,25 @@ main() {
 		update
 		return
 	fi
+	if docker container inspect "$APP" >/dev/null 2>&1; then
+		fail "there is a container \"$APP\" already, which this installer did not make; rename or remove it first"
+	fi
 	app_questions
 	check_ports
 	confirm "Install $TITLE $var_version in $var_dir?"
 	download
+	if docker volume inspect "$APP-data" >/dev/null 2>&1; then
+		say "Using the data of an earlier installation again"
+		! has_accounts || accounts_from_before=1
+	fi
 	install -d -m 0755 "$var_dir"
 	address=$(own_address)
 	write_settings "$work/$APP.env"
 	# Compose fills in what follows a $ sign, unless the value is in single quotes.
 	(umask 077 && sed "s/=\(.*\)/='\1'/" "$work/$APP.env" >"$var_dir/$APP.env")
 	compose_file >"$var_dir/compose.yaml"
+	(cd "$var_dir" && docker compose create)
+	own_data
 	say "Starting $TITLE $var_version"
 	(cd "$var_dir" && docker compose up -d)
 	wait_until_ready

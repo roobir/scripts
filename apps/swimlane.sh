@@ -62,11 +62,7 @@ app_secrets() {
 	[[ $hash =~ ^scrypt(\$[A-Za-z0-9+/=]+){5}$ ]] || fail "the password of the administrator could not be made"
 	printf 'SESSION_SECRET=%s\nADMIN_PASSWORD_HASH=%s\n' "$(random_text 48)" "$hash"
 	[ -z "${var_oidc_client_secret:-}" ] || printf 'OIDC_CLIENT_SECRET=%s\n' "$var_oidc_client_secret"
-	{
-		say "Write down the password of the administrator. It is not shown again"
-		note "User:     admin"
-		note "Password: $password"
-	} >&2
+	show_password admin "$password"
 }
 
 # The service in a container of its own, with the settings that the image has.

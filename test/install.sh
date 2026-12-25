@@ -14,18 +14,22 @@ log=$(mktemp)
 package() { echo "packages/${app}_$1_linux_$(dpkg --print-architecture).tar.gz"; }
 wrong() { echo "$*" >&2 && exit 1; }
 
+# sign_in PATH: with the user and password that the first install showed.
+sign_in() {
+	local address password
+	address=$(sed -n 's/^ *Open: *//p' "$log")
+	password=$(sed -n 's/^ *Password: *//p' "$log")
+	# After a restart, k3s needs a moment before it sends traffic to the new pod.
+	curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -H "Origin: $address" --json @- "$address$1" \
+		<<<"{\"username\":\"admin\",\"password\":\"$password\"}" || wrong "the administrator cannot sign in at $address"
+}
+
 # After the first install and after the update: can the first administrator get in?
 check() {
-	local address password
 	case $app in
+	labber-pve) sign_in /login ;;
 	radish) grep -q 'Code: ' "$log" || wrong "the first install shows no setup code" ;;
-	swimlane)
-		address=$(sed -n 's/^ *Open: *//p' "$log")
-		password=$(sed -n 's/^ *Password: *//p' "$log")
-		# After a restart, k3s needs a moment before it sends traffic to the new pod.
-		curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -H "Origin: $address" --json @- "$address/auth/admin" <<<"{\"username\":\"admin\",\"password\":\"$password\"}" ||
-			wrong "the administrator cannot sign in at $address"
-		;;
+	swimlane) sign_in /auth/admin ;;
 	esac
 }
 
@@ -43,7 +47,8 @@ service)
 	running=$IMAGE:$(readlink "/opt/$app/current")
 	broken=$(mktemp -d)
 	tar -xzf "$(package "$VERSION")" -C "$broken"
-	echo 9.9.9 >"$broken/VERSION" && echo 'setInterval(() => {}, 1000);' >"$broken/app/src/server.js"
+	server=$(find "$broken/app/server.js" "$broken/app/src/server.js" 2>/dev/null | head -1) || true
+	echo 9.9.9 >"$broken/VERSION" && echo 'setInterval(() => {}, 1000);' >"$server"
 	tar -czf "$broken.tar.gz" -C "$broken" .
 	if READY_SECONDS=5 var_package=$broken.tar.gz bash "$installer"; then wrong "a broken update passed"; fi
 	[ "$(readlink "/opt/$app/current")" = "$VERSION" ] && [ ! -e "/opt/$app/9.9.9" ] || wrong "the broken update is still there"

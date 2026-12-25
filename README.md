@@ -4,10 +4,11 @@ One command to install an app on the platform you already have. Each app stands 
 
 | App | Proxmox VE | Docker | Podman | k3s |
 |---|---|---|---|---|
+| [labber-pve](https://github.com/roobir/labber-pve): network labs on Proxmox VE | `labber-pve-proxmox.sh` | `labber-pve-docker.sh` | `labber-pve-podman.sh` | `labber-pve-k3s.sh` |
 | [Radish](https://github.com/roobir/radish): RADIUS, TACACS+ and single sign-on | `radish-proxmox.sh` | `radish-docker.sh` | `radish-podman.sh` | `radish-k3s.sh` |
 | [Swimlane](https://github.com/roobir/swimlane): a workboard that coding agents keep up to date | `swimlane-proxmox.sh` | `swimlane-docker.sh` | `swimlane-podman.sh` | `swimlane-k3s.sh` |
 
-F12 and labber-pve follow.
+F12 follows.
 
 ## Install
 
@@ -37,6 +38,7 @@ sudo var_yes=1 var_public_url=https://radish.example.com bash radish-docker.sh
 |---|---|---|
 | `var_version` | Docker, Podman, k3s | version of the app |
 | `var_port`, `var_public_url` | all | web port, HTTPS address |
+| `var_gui_port` | labber-pve | second port, for the web pages of lab devices, 8081 |
 | `var_oidc_issuer`, `var_oidc_client_id` | Swimlane | your sign-in provider (OpenID Connect) |
 | `var_dir` | Docker | folder for the settings, such as `/opt/radish` |
 | `var_output` | k3s | write the manifests to this file for GitOps, and leave the cluster alone |
@@ -51,8 +53,15 @@ sudo var_yes=1 var_public_url=https://radish.example.com bash radish-docker.sh
 - The version of the app is fixed in the script. Nothing updates by itself.
 - The app runs without root rights and with a read-only file system.
 - On Proxmox VE, an update that does not work is undone: the version before it comes back, with its data.
-- No password belongs in the command. Radish makes a code for the first administrator, and the installer shows it at the end. For Swimlane, the installer makes the password of the administrator, shows it once, and keeps only its hash.
+- No password belongs in the command. Radish makes a code for the first administrator, and the installer shows it at the end. For labber-pve and Swimlane, the installer makes the password of the administrator, shows it once, and keeps only its hash.
 - Without an HTTPS address, an app is set up for a lab: people sign in over plain HTTP.
+
+## labber-pve: after the install
+
+- Sign in as `admin`, then open Settings, Connection and run the setup wizard. It connects labber-pve to your Proxmox VE, with an account of its own. The machine must reach the Proxmox VE API on port 8006.
+- Change the password in labber-pve. It is stored with the data, so a new installation on old data keeps the old accounts.
+- The disk must hold the largest appliance image that you upload, because it lands there on its way to Proxmox VE.
+- Radish uses port 8081 too. On one machine with Docker or Podman, set `var_port` and `var_gui_port` for labber-pve.
 
 ## Swimlane: sign-in
 

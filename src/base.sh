@@ -32,6 +32,15 @@ random_text() {
 	printf %s "${text:0:$1}"
 }
 
+# show_password USER PASSWORD: goes to the terminal, while app_secrets writes to a file.
+show_password() {
+	{
+		say "Write down the password of the administrator. It is not shown again"
+		note "User:     $1"
+		note "Password: $2"
+	} >&2
+}
+
 asking() { [ "${var_yes:-0}" != 1 ]; }
 
 is_port() { [[ $1 =~ ^[1-9][0-9]{0,4}$ ]] && [ "$1" -le 65535 ] || { echo "\"$1\" is not a port" && return 1; }; }

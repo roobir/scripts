@@ -12,7 +12,12 @@ check_ports() {
 		port_free "$host" "$protocol" || fail "port $host/$protocol ($what) is in use already; stop what uses it$(port_hint "$host")"
 	done <<<"$(app_ports)"
 }
-port_hint() { [ "$1" != "${var_port:-}" ] || printf ', or choose another one with var_port'; }
+port_hint() {
+	local name
+	for name in $APP_ANSWERS; do
+		[[ $name != *port || ${!name-} != "$1" ]] || printf ', or choose another one with %s' "$name"
+	done
+}
 
 # answers asks the app without curl, which a fresh Debian does not have.
 answers() {
