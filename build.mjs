@@ -13,7 +13,7 @@ const parts = {
   docker: ['ask', 'host', 'docker'],
   podman: ['ask', 'host', 'podman'],
   k3s: ['ask', 'k3s-manifests', 'k3s'],
-  proxmox: ['menu', 'proxmox-host', 'proxmox'],
+  proxmox: ['ask', 'proxmox-host', 'proxmox'],
   service: ['ask', 'host', 'service'],
 };
 export const platforms = ['docker', 'podman', 'k3s', 'proxmox'];

@@ -16,7 +16,7 @@ F12 follows.
 sudo bash -c "$(curl -fsSL https://github.com/roobir/scripts/releases/latest/download/radish-docker.sh)"
 ```
 
-The installer asks a few questions, shows what it will do, and waits until the app answers. Run it again to update. On Proxmox VE, run it in the shell of the host. It shows a few menus, creates a Debian 13 container, and installs the app in it as a normal service, without Docker or Podman.
+The installer asks a few questions, in windows where `whiptail` is installed (as on most Debian and Ubuntu machines) and in plain lines elsewhere. It shows what it will do, and waits until the app answers. Run it again to update. On Proxmox VE, run it in the shell of the host. It shows a few menus, creates a Debian 13 container, and installs the app in it as a normal service, without Docker or Podman.
 
 To read it first, download the file and `SHA256SUMS` from the [latest release](https://github.com/roobir/scripts/releases/latest), then:
 
@@ -38,6 +38,7 @@ sudo var_yes=1 var_public_url=https://radish.example.com bash radish-docker.sh
 |---|---|---|
 | `var_version` | Docker, Podman, k3s | version of the app |
 | `var_port`, `var_public_url` | all | web port, HTTPS address |
+| `var_menus` | Docker, Podman, k3s | `no` asks in plain lines, not in windows |
 | `var_gui_port` | labber-pve | second port, for the web pages of lab devices, 8081 |
 | `var_oidc_issuer`, `var_oidc_client_id` | Swimlane | your sign-in provider (OpenID Connect) |
 | `var_dir` | Docker | folder for the settings, such as `/opt/radish` |

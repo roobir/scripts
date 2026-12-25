@@ -1,6 +1,8 @@
 # Installs the app as a Podman Quadlet: a service that systemd starts, for the whole machine.
 #   var_version   another version than the one this script was made for
 
+PLATFORM=Podman
+
 units=${QUADLET_DIR:-/etc/containers/systemd}
 settings=${SETTINGS_DIR:-/etc}/$APP
 
@@ -70,7 +72,7 @@ update() {
 	local file=$units/$APP.container before
 	before=$(sed -n "s|^Image=$IMAGE:||p" "$file")
 	[ -n "$before" ] || fail "$file was not written by this installer; change it yourself"
-	confirm "$TITLE $before is installed. Update it to $var_version?"
+	confirm "$TITLE $before is installed. Update it to $var_version?" Update
 	download
 	# Quadlet reads every *.container file, so the copy needs another ending.
 	cp -p "$file" "$file.before"
@@ -95,6 +97,7 @@ main() {
 	need systemctl "this needs a machine with systemd"
 	need podman "Podman is not installed; use: apt install podman, or: dnf install podman"
 	podman_is_new_enough
+	use_windows
 	ask var_version "Version" "$VERSION" is_version
 	if [ -f "$units/$APP.container" ]; then
 		update
@@ -105,7 +108,7 @@ main() {
 	fi
 	app_questions
 	check_ports
-	confirm "Install $TITLE $var_version as a service?"
+	confirm "Install $TITLE $var_version as a service?" Install "$(app_summary)"
 	download
 	if podman volume inspect "$APP-data" >/dev/null 2>&1; then
 		say "Using the data of an earlier installation again"

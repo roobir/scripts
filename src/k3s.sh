@@ -5,6 +5,8 @@
 #   var_storage_size   default: per app
 #   var_address        address of the load balancer, for kube-vip or MetalLB
 
+PLATFORM=k3s
+
 # A kubectl that was installed apart from k3s does not know its cluster until it is told where to look.
 use_k3s_config() {
 	local config=${K3S_CONFIG:-/etc/rancher/k3s/k3s.yaml}
@@ -55,6 +57,7 @@ deploy() {
 }
 
 settings() {
+	use_windows
 	ask var_version "Version" "$VERSION" is_version
 	ask var_namespace "Namespace" "$APP" is_name
 	var_storage_class=${var_storage_class:-} var_storage_size=${var_storage_size:-$STORAGE} var_address=${var_address:-}
@@ -90,7 +93,7 @@ main() {
 	settings
 	if has_secrets; then secrets_elsewhere=$(kube -n "$var_namespace" get secret "$APP-secrets" --ignore-not-found -o name); fi
 	app_questions
-	confirm "Install $TITLE $var_version in namespace $var_namespace of $(kube config current-context)?"
+	confirm "Install $TITLE $var_version in namespace $var_namespace of $(kube config current-context)?" Install "$(app_summary)"
 	if has_secrets && [ -z "$secrets_elsewhere" ]; then create_secrets; fi
 	before=${address:-$(balancer_address 1)}
 	address=$before

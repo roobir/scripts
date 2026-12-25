@@ -4,6 +4,8 @@
 #   var_ctid, var_hostname, var_cores, var_memory (MB), var_disk (GB), var_storage, var_templates,
 #   var_bridge, var_vlan, var_ip (address/prefix or dhcp), var_gateway
 
+PLATFORM="Proxmox VE"
+
 created=''
 finish() {
 	local result=$?
@@ -124,7 +126,7 @@ in_container() {
 main() {
 	need_root
 	need pct "this is not a Proxmox VE host"
-	need_menus
+	need_windows
 	choose_action
 	if [ -n "${var_update:-}" ]; then
 		var_ctid=$var_update
