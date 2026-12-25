@@ -63,9 +63,7 @@ service)
 esac
 [ "$running" = "$IMAGE:$VERSION" ] || wrong "after the update, $running runs"
 # An app that ignores the signal to stop is killed, after ten seconds or more.
-if [ "$app $VERSION" = "labber-pve 0.7.3" ]; then
-	echo "not checked: this version of labber-pve does not react to the signal to stop"
-elif [ "$platform" = docker ] || [ "$platform" = podman ]; then
+if [ "$platform" = docker ] || [ "$platform" = podman ]; then
 	SECONDS=0
 	if [ "$platform" = docker ]; then docker stop "$app" >/dev/null; else systemctl stop "$app"; fi
 	[ "$SECONDS" -lt 8 ] || wrong "stopping took $SECONDS seconds"

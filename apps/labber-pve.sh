@@ -1,12 +1,14 @@
 # labber-pve: network labs on Proxmox VE, drawn in the browser. https://github.com/roobir/labber-pve
 APP=labber-pve
 TITLE=labber-pve
-VERSION=0.7.3
+VERSION=0.7.4
 IMAGE=ghcr.io/roobir/labber-pve
 DATA_PATH=/labs
 WEB_PORT=8080
 READY_PATH=/healthz
 RUN_AS=1001
+# When it stops, a running lab operation or upload may finish: labber waits 50 seconds at most, see app_env.
+STOP_SECONDS=60
 # Images up to 0.7.2 have a data folder that only root can write, so a new volume needs another owner.
 DATA_OWNER=1001
 ACCOUNTS_FILE=.config/users.json
@@ -43,7 +45,7 @@ app_port_from() { sed -n 's|^8080/tcp -> .*:||p' <<<"$1" | head -1; }
 app_paths() { echo "/ Prefix $var_port"; }
 
 app_env() {
-	printf 'DASHBOARD_USERNAME=admin\n'
+	printf 'DASHBOARD_USERNAME=admin\nSTOP_WAIT_SECONDS=50\n'
 	[ -z "$var_public_url" ] || printf 'TRUST_PROXY=1\n'
 }
 
