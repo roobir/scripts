@@ -11,6 +11,8 @@ export var_yes=1 READY_SECONDS=30
 . "apps/$app.sh"
 old=$(cat "test/$app.old")
 log=$(mktemp)
+# Some machines of GitHub have a proxy of their own ("outbound-proxy") on port 443.
+if [ "$app" = f12 ] && [ "$platform" != k3s ]; then export var_http_port=8880 var_https_port=8443; fi
 package() { echo "packages/${app}_$1_linux_$(dpkg --print-architecture).tar.gz"; }
 wrong() { echo "$*" >&2 && exit 1; }
 
