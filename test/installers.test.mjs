@@ -96,7 +96,7 @@ test('Proxmox: refuses a download with a wrong checksum before it creates anythi
 });
 
 test('Proxmox menus: a wrong address is asked again, and Cancel creates nothing', () => {
-  const host = fakeProxmox(work, ['own', '121', 'aaa', '1', '1024', '4', 'fast', 'vmbr1', 'none', 'fixed', '192.0.2.40', '192.0.2.40/24', '192.0.2.1', '8080', '']);
+  const host = fakeProxmox(work, ['own', '121', 'aaa', '1', '1024', '4', 'fast', 'vmbr1', 'none', 'fixed', '192.0.2.40', '192.0.2.40/24', '192.0.2.1', '192.0.2.53', 'lab.example', '8080', '']);
   const { status, stderr } = run(save('radish', 'proxmox'), { ...host.env, var_yes: '0' }, `${host.bin}:`);
   assert.equal(status, 1);
   assert.match(stderr, /cancelled; nothing was changed/);

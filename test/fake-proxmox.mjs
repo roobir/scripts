@@ -32,10 +32,11 @@ export function fakeProxmox(work, answers = []) {
   }
   writeFileSync(join(home, 'answers'), answers.map((answer) => `${answer}\n`).join(''));
   writeFileSync(join(home, 'package'), 'package');
+  writeFileSync(join(home, 'resolv.conf'), 'search lab.example\nnameserver 127.0.0.1\nnameserver 192.0.2.53\n');
   const text = (name) => (existsSync(join(home, name)) ? readFileSync(join(home, name), 'utf8') : '');
   return {
     bin,
-    env: { FAKE: home, LXC_CONFIGS: lxc, INSTALLER_TERMINAL: '/dev/null', var_package: join(home, 'package') },
+    env: { FAKE: home, LXC_CONFIGS: lxc, RESOLV_CONF: join(home, 'resolv.conf'), INSTALLER_TERMINAL: '/dev/null', var_package: join(home, 'package') },
     container: (id, config) => writeFileSync(join(lxc, `${id}.conf`), `${config}\n`),
     calls: () => text('calls'),
     screens: () => text('screens'),

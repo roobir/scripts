@@ -13,7 +13,7 @@ use_windows() {
 	need_terminal
 	command -v whiptail >/dev/null 2>&1 && tput cup 0 0 >/dev/null 2>&1 || return 0
 	size=$(stty size <"$terminal" 2>/dev/null) || return 0
-	if [ "${size% *}" -ge 20 ] && [ "${size#* }" -ge 80 ]; then windows=1; fi
+	if [ "${size% *}" -ge 22 ] && [ "${size#* }" -ge 80 ]; then windows=1; fi
 }
 
 # Proxmox VE has lists to choose from, so there it is windows or no questions at all.
@@ -89,7 +89,7 @@ confirm() {
 	asking || return 0
 	need_terminal
 	if [ -n "$windows" ]; then
-		dialog --yes-button "$2" --no-button Cancel --yesno "$1${3:+\n\n$3}" 18 74
+		dialog --yes-button "$2" --no-button Cancel --yesno "$1${3:+\n\n$3}" 20 76
 		return
 	fi
 	printf '%s [Y/n]: ' "$1" >"$terminal"

@@ -45,6 +45,7 @@ sudo var_yes=1 var_public_url=https://radish.example.com bash radish-docker.sh
 | `var_output` | k3s | write the manifests to this file for GitOps, and leave the cluster alone |
 | `var_namespace`, `var_storage_class`, `var_storage_size`, `var_address` | k3s | where it runs, its disk, and the address of the load balancer |
 | `var_ctid`, `var_hostname`, `var_cores`, `var_memory`, `var_disk`, `var_storage`, `var_templates`, `var_bridge`, `var_vlan`, `var_ip`, `var_gateway` | Proxmox VE | the container |
+| `var_dns`, `var_search_domain` | Proxmox VE | up to three DNS servers, and a domain or `none`, for a container with a fixed address; those of the host |
 | `var_update` | Proxmox VE | ID of a container from this installer, to update its app |
 | `var_package` | Proxmox VE | a package that you made with `package.sh`; its checksum is not checked |
 

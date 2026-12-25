@@ -2,7 +2,7 @@
 #   var_update=ID    updates the app in a container that this script made
 #   var_package      a package that you made yourself; its checksum is not checked
 #   var_ctid, var_hostname, var_cores, var_memory (MB), var_disk (GB), var_storage, var_templates,
-#   var_bridge, var_vlan, var_ip (address/prefix or dhcp), var_gateway
+#   var_bridge, var_vlan, var_ip (address/prefix or dhcp), var_gateway, var_dns, var_search_domain
 
 PLATFORM="Proxmox VE"
 
@@ -46,16 +46,17 @@ questions() {
 	fi
 	detail ask var_ip "Address with prefix, such as 192.0.2.10/24" "" is_ip
 	[ "$var_ip" = dhcp ] || ask var_gateway "Gateway" "" is_gateway
+	choose_dns
 	app_questions
 }
 
 summary() {
-	local gate=''
-	[ "$var_ip" = dhcp ] || gate=" through $var_gateway"
+	local gate='' names="from DHCP"
+	[ "$var_ip" = dhcp ] || gate=" through $var_gateway" names="$var_dns (search domain: $var_search_domain)"
 	printf 'Create this container?\n\n  Runs       %s %s\n  ID, name   %s, %s\n' "$TITLE" "$VERSION" "$var_ctid" "$var_hostname"
 	printf '  Size       %s CPU, %s MB memory, %s GB disk\n' "$var_cores" "$var_memory" "$var_disk"
 	printf '  Storage    %s (template on %s)\n' "$var_storage" "$var_templates"
-	printf '  Network    %s, VLAN %s\n  Address    %s%s\n' "$var_bridge" "$var_vlan" "$var_ip" "$gate"
+	printf '  Network    %s, VLAN %s\n  Address    %s%s\n  DNS        %s\n' "$var_bridge" "$var_vlan" "$var_ip" "$gate" "$names"
 	app_summary
 }
 
@@ -91,11 +92,12 @@ create() {
 	network=name=eth0,bridge=$var_bridge,ip=$var_ip
 	[ "$var_ip" = dhcp ] || network+=,gw=$var_gateway
 	[ "$var_vlan" = none ] || network+=,tag=$var_vlan
+	dns_options
 	say "Creating container $var_ctid ($var_hostname)"
 	# Debian 13 needs nesting for the protection that systemd gives its services.
 	pct create "$var_ctid" "$template" --hostname "$var_hostname" --unprivileged 1 --features nesting=1 \
 		--ostype debian --cores "$var_cores" --memory "$var_memory" --swap 512 --rootfs "$var_storage:$var_disk" \
-		--net0 "$network" --onboot 1 --tags "$APP" \
+		--net0 "$network" ${dns_options[@]+"${dns_options[@]}"} --onboot 1 --tags "$APP" \
 		--description "$TITLE, installed with https://github.com/roobir/scripts" >/dev/null
 	created=$var_ctid
 	pct start "$var_ctid"
@@ -104,7 +106,8 @@ create() {
 		if pct exec "$var_ctid" -- getent hosts deb.debian.org >/dev/null 2>&1; then break; fi
 		sleep 1
 	done
-	pct exec "$var_ctid" -- getent hosts deb.debian.org >/dev/null || fail "container $var_ctid cannot look up names; check bridge, VLAN and address"
+	pct exec "$var_ctid" -- getent hosts deb.debian.org >/dev/null ||
+		fail "container $var_ctid cannot look up names${var_dns:+ with DNS server $var_dns}; check it, and the bridge, VLAN, address and gateway"
 	say "Updating Debian"
 	pct exec "$var_ctid" -- env LC_ALL=C DEBIAN_FRONTEND=noninteractive sh -c 'apt-get update -qq && apt-get -y -qq full-upgrade' \
 		>"$work/apt.log" 2>&1 || { tail -20 "$work/apt.log" >&2 && fail "Debian could not be updated in container $var_ctid"; }
