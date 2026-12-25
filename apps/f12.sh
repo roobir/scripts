@@ -12,6 +12,8 @@ RUN_PATH=/run/f12
 RUN_AS=65532
 # When it stops, open requests may finish.
 STOP_SECONDS=40
+# Envoy, and F12 itself.
+STARTS_PROGRAMS=1
 STORAGE=2Gi
 # Otherwise kubectl takes 443/TCP and 443/UDP for the same port when something changes.
 APPLY_OPTIONS="--server-side --force-conflicts"

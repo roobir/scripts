@@ -6,10 +6,13 @@ port_free() {
 	[ -z "$(ss -Hln --"$2" "sport = :$1" 2>/dev/null)" ]
 }
 
+# port_user PORT PROTOCOL: the name of the program that has it, when the system tells.
+port_user() { ss -Hlnp --"$2" "sport = :$1" 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/ by \1/p' | head -1; }
+
 check_ports() {
 	local host inside protocol what
 	while read -r host inside protocol _ what; do
-		port_free "$host" "$protocol" || fail "port $host/$protocol ($what) is in use already; stop what uses it$(port_hint "$host")"
+		port_free "$host" "$protocol" || fail "port $host/$protocol ($what) is in use already$(port_user "$host" "$protocol"); stop what uses it$(port_hint "$host")"
 	done <<<"$(app_ports)"
 }
 port_hint() {

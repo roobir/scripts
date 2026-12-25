@@ -60,4 +60,10 @@ service)
 	;;
 esac
 [ "$running" = "$IMAGE:$VERSION" ] || wrong "after the update, $running runs"
+# An app that ignores the signal to stop is killed, after ten seconds or more.
+if [ "$platform" = docker ] || [ "$platform" = podman ]; then
+	SECONDS=0
+	if [ "$platform" = docker ]; then docker stop "$app" >/dev/null; else systemctl stop "$app"; fi
+	[ "$SECONDS" -lt 8 ] || wrong "stopping took $SECONDS seconds"
+fi
 echo "ok: $running"

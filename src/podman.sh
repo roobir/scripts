@@ -6,6 +6,13 @@ PLATFORM=Podman
 units=${QUADLET_DIR:-/etc/containers/systemd}
 settings=${SETTINGS_DIR:-/etc}/$APP
 
+# signals_blocked: with NoNewPrivileges, AppArmor (Debian, Ubuntu) lets no program in a container signal another.
+# An app that starts programs of its own could then not stop or restart them, so there it goes without. It still
+# has no capabilities, no root and no files that it can change.
+signals_blocked() {
+	[ -n "${STARTS_PROGRAMS:-}" ] && [ "$(podman info --format '{{.Host.Security.AppArmorEnabled}}')" = true ]
+}
+
 quadlet() {
 	local host inside protocol
 	cat <<-UNIT
@@ -24,9 +31,9 @@ quadlet() {
 		ReadOnly=true
 		Tmpfs=/tmp
 		DropCapability=ALL
-		NoNewPrivileges=true
 		PodmanArgs=--stop-timeout=${STOP_SECONDS:-10}
 	UNIT
+	signals_blocked || printf 'NoNewPrivileges=true\n'
 	# Podman has no option for the owner. Only the user of the app is in there, so everybody may write.
 	[ -z "${RUN_PATH:-}" ] || printf 'Tmpfs=%s:mode=1777\n' "$RUN_PATH"
 	while read -r host inside protocol _; do printf 'PublishPort=%s:%s/%s\n' "$host" "$inside" "$protocol"; done <<<"$(app_ports)"
@@ -82,6 +89,8 @@ update() {
 	# Quadlet reads every *.container file, so the copy needs another ending.
 	cp -p "$file" "$file.before"
 	sed "s|^Image=$IMAGE:.*|Image=$IMAGE:$var_version|" "$file.before" >"$file"
+	# Installers up to 1.2.1 wrote this line for every app.
+	if signals_blocked; then sed '/^NoNewPrivileges=true$/d' "$file" >"$file.new" && mv "$file.new" "$file"; fi
 	start
 	var_port=$(app_port_from "$(podman port "$APP")")
 	wait_until_ready
