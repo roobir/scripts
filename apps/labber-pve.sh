@@ -1,13 +1,13 @@
 # labber-pve: network labs on Proxmox VE, drawn in the browser. https://github.com/roobir/labber-pve
 APP=labber-pve
 TITLE=labber-pve
-VERSION=0.7.2
+VERSION=0.7.3
 IMAGE=ghcr.io/roobir/labber-pve
 DATA_PATH=/labs
 WEB_PORT=8080
 READY_PATH=/healthz
 RUN_AS=1001
-# The image up to 0.7.2 has a data folder that only root can write, so a new volume needs another owner.
+# Images up to 0.7.2 have a data folder that only root can write, so a new volume needs another owner.
 DATA_OWNER=1001
 ACCOUNTS_FILE=.config/users.json
 # Images of appliances land here on their way to Proxmox VE, so the disk has to hold the largest one.
