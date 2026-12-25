@@ -4,11 +4,11 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { apps, installer, platforms } from '../build.mjs';
+import { apps, installer, platformsOf } from '../build.mjs';
 import { fakeProxmox } from './fake-proxmox.mjs';
 import { run, save, work } from './helpers.mjs';
 
-const each = apps.flatMap((app) => [...platforms, 'service'].map((platform) => [app, platform]));
+const each = apps.flatMap((app) => [...platformsOf(app), ...(platformsOf(app).includes('proxmox') ? ['service'] : [])].map((platform) => [app, platform]));
 
 for (const [app, platform] of each) {
   test(`${app} on ${platform} is one complete file without shellcheck warnings`, () => {

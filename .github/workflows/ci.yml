@@ -20,7 +20,10 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix: { app: [labber-pve, radish, swimlane], platform: [docker, podman, k3s, service] }
+      matrix:
+        app: [f12, labber-pve, radish, swimlane]
+        platform: [docker, podman, k3s, service]
+        exclude: [{ app: f12, platform: service }] # F12 has its own installer for Proxmox VE
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -43,7 +46,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24 }
-      - run: for file in apps/*.sh; do bash package.sh "$(basename "$file" .sh)"; done
+      - run: grep -L '^PLATFORMS=' apps/*.sh | xargs -n 1 basename -s .sh | xargs -n 1 bash package.sh
       - run: node build.mjs "$GITHUB_REF_NAME"
       - run: gh release create "$GITHUB_REF_NAME" dist/* packages/* --verify-tag --generate-notes
         env: { GH_TOKEN: "${{ github.token }}" }

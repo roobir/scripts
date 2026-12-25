@@ -27,6 +27,10 @@ sign_in() {
 # After the first install and after the update: can the first administrator get in?
 check() {
 	case $app in
+	f12)
+		grep -q 'Code: ' "$log" || wrong "the first install shows no setup code"
+		curl -fsSk --retry 15 --retry-delay 2 --retry-connrefused -o /dev/null "$(sed -n 's/^ *Open: *\(https[^ ]*\).*/\1/p' "$log")" || wrong "no administration page"
+		;;
 	labber-pve) sign_in /login ;;
 	radish) grep -q 'Code: ' "$log" || wrong "the first install shows no setup code" ;;
 	swimlane) sign_in /auth/admin ;;

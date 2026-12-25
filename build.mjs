@@ -16,8 +16,10 @@ const parts = {
   proxmox: ['ask', 'proxmox-host', 'proxmox'],
   service: ['ask', 'host', 'service'],
 };
-export const platforms = ['docker', 'podman', 'k3s', 'proxmox'];
+const platforms = ['docker', 'podman', 'k3s', 'proxmox'];
 export const apps = readdirSync(join(root, 'apps')).map((name) => name.replace(/\.sh$/, ''));
+/** An app that says nothing about its platforms has all of them. */
+export const platformsOf = (app) => read(`apps/${app}.sh`).match(/^PLATFORMS="(.+)"$/m)?.[1].split(' ') ?? platforms;
 const releases = 'https://github.com/roobir/scripts/releases';
 const end = 'END_OF_SERVICE_INSTALLER';
 
@@ -62,7 +64,7 @@ function buildAll(release) {
   mkdirSync(dist);
   const list = Object.entries(sums);
   for (const app of apps) {
-    for (const platform of platforms) {
+    for (const platform of platformsOf(app)) {
       const name = `${app}-${platform}.sh`;
       const text = installer(app, platform, { release, sums });
       writeFileSync(join(dist, name), text, { mode: 0o755 });

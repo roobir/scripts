@@ -5,7 +5,8 @@
 PLATFORM=Docker
 
 compose_file() {
-	local host inside protocol
+	local host inside protocol run=''
+	[ -z "${RUN_PATH:-}" ] || run=", \"$RUN_PATH:mode=0700,uid=$RUN_AS,gid=$RUN_AS\""
 	cat <<-YAML
 		# Written by the $TITLE installer. Update: run the installer again, or change the version and
 		# run "docker compose up -d" here.
@@ -17,7 +18,8 @@ compose_file() {
 		    read_only: true
 		    cap_drop: [ALL]
 		    security_opt: ["no-new-privileges:true"]
-		    tmpfs: [/tmp]
+		    tmpfs: [/tmp$run]
+		    stop_grace_period: ${STOP_SECONDS:-10}s
 		    env_file: [$APP.env]
 		    ports:
 	YAML
@@ -30,6 +32,8 @@ compose_file() {
 	YAML
 }
 
+# in_app COMMAND...: runs a program in the container of the app.
+in_app() { docker exec "$APP" "$@"; }
 # in_image COMMAND...: runs a program of the app's image once.
 in_image() { docker run --rm -i --network none --read-only --entrypoint "$1" "$IMAGE:$var_version" "${@:2}"; }
 

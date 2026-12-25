@@ -38,8 +38,22 @@ ingress() {
 
 namespace() { printf 'apiVersion: v1\nkind: Namespace\nmetadata: {name: %s}\n' "$var_namespace"; }
 
+# probes: how Kubernetes finds out whether the app works. One with a command of its own restarts itself.
+probes() {
+	if [ -n "${READY_COMMAND:-}" ]; then
+		printf 'readinessProbe: {exec: {command: [%s]}, periodSeconds: 5, timeoutSeconds: 5}\n' "${READY_COMMAND// /, }"
+		return
+	fi
+	printf 'readinessProbe: {httpGet: {path: %s, port: %s}, periodSeconds: 5}\n' "$READY_PATH" "$WEB_PORT"
+	printf '          livenessProbe: {httpGet: {path: %s, port: %s}, initialDelaySeconds: 20, periodSeconds: 30}\n' "$READY_PATH" "$WEB_PORT"
+}
+
 workload() {
-	local line host inside protocol
+	local line host inside protocol mount='' volume=''
+	if [ -n "${RUN_PATH:-}" ]; then
+		mount=", {name: run, mountPath: $RUN_PATH}"
+		volume=', {name: run, emptyDir: {medium: Memory}}'
+	fi
 	cat <<-YAML
 		---
 		apiVersion: v1
@@ -62,24 +76,24 @@ workload() {
 		    spec:
 		      automountServiceAccountToken: false
 		      enableServiceLinks: false
+		      terminationGracePeriodSeconds: ${STOP_SECONDS:-30}
 		      securityContext: {runAsNonRoot: true, runAsUser: $RUN_AS, runAsGroup: $RUN_AS, fsGroup: $RUN_AS, seccompProfile: {type: RuntimeDefault}}
 		      containers:
 		        - name: $APP
 		          image: $IMAGE:$var_version
 		          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
 		          resources: {requests: {cpu: 50m, memory: $MEMORY_USUAL}, limits: {memory: $MEMORY_MOST}}
-		          readinessProbe: {httpGet: {path: $READY_PATH, port: $WEB_PORT}, periodSeconds: 5}
-		          livenessProbe: {httpGet: {path: $READY_PATH, port: $WEB_PORT}, initialDelaySeconds: 20, periodSeconds: 30}
-		          volumeMounts: [{name: data, mountPath: $DATA_PATH}, {name: tmp, mountPath: /tmp}]
+		          $(probes)
+		          volumeMounts: [{name: data, mountPath: $DATA_PATH}, {name: tmp, mountPath: /tmp}$mount]
 		          env:
 	YAML
-	while IFS= read -r line; do printf '            - {name: %s, value: "%s"}\n' "${line%%=*}" "${line#*=}"; done <<<"$(app_env)"
+	while IFS= read -r line; do [ -z "$line" ] || printf '            - {name: %s, value: "%s"}\n' "${line%%=*}" "${line#*=}"; done <<<"$(app_env)"
 	if has_secrets; then printf '          envFrom: [{secretRef: {name: %s-secrets}}]\n' "$APP"; fi
 	printf '          ports:\n'
 	while read -r host inside protocol _; do
 		printf '            - {containerPort: %s, protocol: %s}\n' "$inside" "$(printf %s "$protocol" | tr '[:lower:]' '[:upper:]')"
 	done <<<"$(app_ports)"
-	printf '      volumes: [{name: data, persistentVolumeClaim: {claimName: %s-data}}, {name: tmp, emptyDir: {}}]\n' "$APP"
+	printf '      volumes: [{name: data, persistentVolumeClaim: {claimName: %s-data}}, {name: tmp, emptyDir: {}}%s]\n' "$APP" "$volume"
 }
 
 has_devices() { [[ $(app_ports) == *' device '* ]]; }

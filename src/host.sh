@@ -21,6 +21,11 @@ port_hint() {
 
 # answers asks the app without curl, which a fresh Debian does not have.
 answers() {
+	if [ -n "${READY_COMMAND:-}" ]; then
+		# shellcheck disable=SC2086 # these are words of a command
+		in_app $READY_COMMAND >/dev/null 2>&1
+		return
+	fi
 	timeout 2 bash -c 'exec 3<>"/dev/tcp/127.0.0.1/$0" && printf "GET %s HTTP/1.0\r\nHost: localhost\r\n\r\n" "$1" >&3 &&
 		read -r _ status _ <&3 && [ "$status" = 200 ]' "$var_port" "$READY_PATH" 2>/dev/null
 }

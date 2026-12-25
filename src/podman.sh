@@ -25,7 +25,10 @@ quadlet() {
 		Tmpfs=/tmp
 		DropCapability=ALL
 		NoNewPrivileges=true
+		PodmanArgs=--stop-timeout=${STOP_SECONDS:-10}
 	UNIT
+	# Podman has no option for the owner. Only the user of the app is in there, so everybody may write.
+	[ -z "${RUN_PATH:-}" ] || printf 'Tmpfs=%s:mode=1777\n' "$RUN_PATH"
 	while read -r host inside protocol _; do printf 'PublishPort=%s:%s/%s\n' "$host" "$inside" "$protocol"; done <<<"$(app_ports)"
 	cat <<-UNIT
 
@@ -38,6 +41,8 @@ quadlet() {
 	UNIT
 }
 
+# in_app COMMAND...: runs a program in the container of the app.
+in_app() { podman exec "$APP" "$@"; }
 # in_image COMMAND...: runs a program of the app's image once.
 in_image() { podman run --rm -i --network none --read-only --entrypoint "$1" "$IMAGE:$var_version" "${@:2}"; }
 

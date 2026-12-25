@@ -20,6 +20,13 @@ in_image() {
 		--pod-running-timeout 5m --command -- "$@"
 }
 
+# ports_of_traefik: does Traefik have ports 80 and 443 of every node, as on a fresh k3s? A load balancer with
+# addresses of its own, such as MetalLB, gives each service another address, so there it does not matter.
+ports_of_traefik() {
+	[ -z "${var_output:-}$var_address" ] &&
+		[ -n "$(kube -n kube-system get daemonsets -l svccontroller.k3s.cattle.io/svcname=traefik -o name 2>/dev/null)" ]
+}
+
 # balancer_address TRIES: the address of the load balancer, if the app uses one. It needs a moment to get it.
 balancer_address() {
 	local name=$APP found=''
@@ -50,7 +57,8 @@ create_secrets() {
 
 deploy() {
 	manifests >"$work/$APP.yaml"
-	kube apply -f "$work/$APP.yaml"
+	# shellcheck disable=SC2086 # these are words of a command
+	kube apply ${APPLY_OPTIONS:-} -f "$work/$APP.yaml"
 	say "Waiting until $TITLE is ready"
 	kube -n "$var_namespace" rollout status "deployment/$APP" --timeout=300s ||
 		{ kube -n "$var_namespace" get pods,events >&2 && fail "$TITLE is not ready yet; see above"; }
