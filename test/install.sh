@@ -22,7 +22,8 @@ check() {
 	swimlane)
 		address=$(sed -n 's/^ *Open: *//p' "$log")
 		password=$(sed -n 's/^ *Password: *//p' "$log")
-		curl -fsS -H "Origin: $address" --json @- "$address/auth/admin" <<<"{\"username\":\"admin\",\"password\":\"$password\"}" ||
+		# After a restart, k3s needs a moment before it sends traffic to the new pod.
+		curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -H "Origin: $address" --json @- "$address/auth/admin" <<<"{\"username\":\"admin\",\"password\":\"$password\"}" ||
 			wrong "the administrator cannot sign in at $address"
 		;;
 	esac
