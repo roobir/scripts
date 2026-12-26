@@ -3,7 +3,7 @@
 PLATFORMS="docker podman k3s"
 APP=f12
 TITLE=F12
-VERSION=0.1.0
+VERSION=0.1.1
 IMAGE=ghcr.io/roobir/f12-aio
 DATA_PATH=/data
 # Its pages have HTTPS from the start, so it is asked with its own command.

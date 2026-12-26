@@ -4,7 +4,7 @@ One command to install an app on the platform you already have. Each app stands 
 
 | App | Proxmox VE | Docker | Podman | k3s |
 |---|---|---|---|---|
-| [F12](https://github.com/roobir/f12): a reverse proxy with a web application firewall | [its own](https://github.com/roobir/f12#proxmox) | `f12-docker.sh` | `f12-podman.sh` | `f12-k3s.sh` |
+| [F12](https://github.com/roobir/f12): a reverse proxy with a web application firewall | [its own](https://github.com/roobir/f12/blob/main/docs/proxmox.md) | `f12-docker.sh` | `f12-podman.sh` | `f12-k3s.sh` |
 | [labber-pve](https://github.com/roobir/labber-pve): network labs on Proxmox VE | `labber-pve-proxmox.sh` | `labber-pve-docker.sh` | `labber-pve-podman.sh` | `labber-pve-k3s.sh` |
 | [Radish](https://github.com/roobir/radish): RADIUS, TACACS+ and single sign-on | `radish-proxmox.sh` | `radish-docker.sh` | `radish-podman.sh` | `radish-k3s.sh` |
 | [Swimlane](https://github.com/roobir/swimlane): a workboard that coding agents keep up to date | `swimlane-proxmox.sh` | `swimlane-docker.sh` | `swimlane-podman.sh` | `swimlane-k3s.sh` |
@@ -63,7 +63,7 @@ sudo var_yes=1 var_public_url=https://radish.example.com bash radish-docker.sh
 - F12 wants ports 80 and 443 of the machine, for visitors. If another proxy has them, set `var_http_port` and `var_https_port`.
 - On a fresh k3s, Traefik has both. The installer then suggests 8880 and 8443. To give F12 the usual ports, start k3s with `--disable traefik`, or set `var_address` to a free address of MetalLB or kube-vip.
 - Port 8181 has the administration pages. Do not forward it from the internet.
-- On Proxmox VE, use [the installer of F12](https://github.com/roobir/f12#proxmox). It checks the signature of the package, and can also make a pair that shares one address.
+- On Proxmox VE, use [the installer of F12](https://github.com/roobir/f12/blob/main/docs/proxmox.md). It checks the signature of the package, and can also make a pair that shares one address.
 - F12 can update itself from its own pages. An update with this installer works too; the newest version runs.
 
 ## labber-pve: after the install

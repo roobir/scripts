@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { run, save, standIn, work } from './helpers.mjs';
 
+const current = readFileSync(new URL('../apps/f12.sh', import.meta.url), 'utf8').match(/^VERSION=(.+)$/m)[1];
+
 const podman = (apparmor) => standIn('podman', `case "$*" in
 "version "*) echo 4.9.3 ;;
 "info "*) echo ${apparmor} ;;
@@ -36,6 +38,6 @@ test('without AppArmor, it keeps every protection', () => {
 test('an update repairs a service from before, and leaves the rest alone', () => {
   const before = (version, extra) => `[Container]\nImage=ghcr.io/roobir/f12-aio:${version}\n${extra}PublishPort=8181:8181/tcp\n`;
   const old = before('0.0.9', 'NoNewPrivileges=true\n');
-  assert.equal(install(true, old), before('0.1.0', ''));
-  assert.equal(install(false, old), before('0.1.0', 'NoNewPrivileges=true\n'));
+  assert.equal(install(true, old), before(current, ''));
+  assert.equal(install(false, old), before(current, 'NoNewPrivileges=true\n'));
 });
