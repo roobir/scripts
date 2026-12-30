@@ -13,8 +13,9 @@ export const save = (app, platform) => {
   return path;
 };
 
+// Which ports are taken on this machine must not matter: some machines of GitHub have a proxy on 443.
 export const run = (path, env = {}, bin = '') =>
-  spawnSync('bash', [path], { encoding: 'utf8', env: { PATH: `${bin}${process.env.PATH}`, TMPDIR: work, var_yes: '1', ...env } });
+  spawnSync('bash', [path], { encoding: 'utf8', env: { PATH: `${bin}${freePorts}:${process.env.PATH}`, TMPDIR: work, var_yes: '1', ...env } });
 
 /** A folder with one stand-in command, which writes down its calls in the file calls. */
 export function standIn(name, body) {
@@ -23,3 +24,4 @@ export function standIn(name, body) {
   chmodSync(join(bin, name), 0o755);
   return bin;
 }
+const freePorts = standIn('ss', '');
