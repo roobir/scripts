@@ -77,7 +77,7 @@ main() {
 	need_root
 	need docker "Docker is not installed; see https://docs.docker.com/engine/install/"
 	docker info >/dev/null 2>&1 || fail "Docker does not answer; is it running? See: systemctl status docker"
-	docker compose version >/dev/null 2>&1 || fail "this needs the Compose plugin of Docker (docker compose)"
+	docker compose version >/dev/null 2>&1 || fail "this needs the Compose plugin of Docker (docker compose). On Debian, install the package docker-compose; with Docker's own packages, docker-compose-plugin"
 	use_windows
 	ask var_version "Version" "$VERSION" is_version
 	var_dir=${var_dir:-/opt/$APP}
